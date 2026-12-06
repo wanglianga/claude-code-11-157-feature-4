@@ -13,6 +13,7 @@ import httpx
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "backend"))
 
+from app.licensing_scenario import run_licensing_flow  # noqa: E402
 from app.scenario import run_golden_flow  # noqa: E402
 
 
@@ -33,6 +34,7 @@ def main() -> int:
     base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8001"
     client = LiveClient(base)
     flow = run_golden_flow(client, log=print)
+    flow = run_licensing_flow(client, log=print, flow=flow)
     failed = [c for c in flow.checks if not c["ok"]]
     print(f"\nLIVE HTTP 走查：{len(flow.checks)} 项检查，失败 {len(failed)} 项。")
     return 1 if failed else 0

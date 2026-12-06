@@ -319,3 +319,13 @@ table.data tr:hover td { background: #faf8f2; }
 .divider { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 .sticky-side { position: sticky; top: 80px; }
 .notice-strip { font-size: 12.5px; color: #7c4d12; background: var(--orange-soft); border: 1px solid #efd9b4; border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
+
+/* ---------- 插图使用许可 ---------- */
+.check-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.check-row label { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; color: var(--ink-soft); }
+.cov-row { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; background: #fcfbf7; }
+.cov-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; font-size: 13px; }
+.missing-list { margin: 6px 0 2px; padding-left: 2px; list-style: none; }
+.missing-list li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 12.5px; color: var(--ink-soft); }
+.cand-list { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+.inst-detail { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }

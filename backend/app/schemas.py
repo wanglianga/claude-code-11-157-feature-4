@@ -106,3 +106,87 @@ class WithdrawIn(BaseModel):
 
 class ResetIn(BaseModel):
     confirm: bool = False
+
+
+# ---------------- 插图使用许可（制作候选） ----------------
+
+class ScopeIn(BaseModel):
+    """授权范围：期刊/语言/渠道/改编/期限/署名要求（声明与许可共用）。"""
+    journals: list[str] = []
+    languages: list[str] = []          # zh / en
+    channels: list[str] = []           # web / print
+    allow_adaptation: bool = False
+    valid_from: str = ""               # YYYY-MM-DD
+    valid_until: str = ""
+    credit_requirement: str = ""
+
+
+class SourceCreateIn(BaseModel):
+    label: str = Field(min_length=2, max_length=256)
+    origin_type: str = Field(pattern="^(author_own|third_party)$")
+    rightsholder_id: int | None = None
+    note: str = ""
+
+
+class FigureCreateIn(BaseModel):
+    label: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=2, max_length=256)
+    note: str = ""
+
+
+class BlockCreateIn(BaseModel):
+    slot: str = ""
+    filename: str = Field(min_length=1, max_length=256)
+    note: str = ""
+    source_id: int | None = None
+
+
+class BlockVerifyIn(BaseModel):
+    source_id: int
+    note: str = ""
+
+
+class InstanceCreateIn(BaseModel):
+    position: str = Field(min_length=1, max_length=256)
+    planned_date: str
+    journal: str = Field(min_length=1, max_length=128)
+    language: str
+    channel: str
+    adapted: bool = False
+    credit_text: str = ""
+    block_ids: list[int] = []
+
+
+class InstanceUpdateIn(BaseModel):
+    position: str | None = None
+    planned_date: str | None = None
+    journal: str | None = None
+    language: str | None = None
+    channel: str | None = None
+    adapted: bool | None = None
+    credit_text: str | None = None
+
+
+class DeclarationIn(ScopeIn):
+    pass
+
+
+class LicenseRequestIn(ScopeIn):
+    request_note: str = ""
+
+
+class NarrowIn(ScopeIn):
+    note: str = ""
+
+
+class CreditIn(BaseModel):
+    credit_text: str = ""
+
+
+class ReplaceBlockIn(BaseModel):
+    filename: str = Field(min_length=1, max_length=256)
+    note: str = ""
+
+
+class NoteIn(BaseModel):
+    note: str = ""

@@ -34,6 +34,7 @@ ACCOUNTS = [
     ("rev_zhao", "reviewer", "赵启铭", "北辰大学计算机学院", "副教授", ["人机交互", "可视化评估", "用户实验"]),
     ("rev_sun", "reviewer", "孙岚", "西江财经大学统计学院", "教授", ["统计图形", "数据可视化", "统计方法"]),
     ("rev_he", "reviewer", "何静姝", "墨川出版社数字出版部", "编审", ["期刊编辑", "图表规范", "科技出版"]),
+    ("rh_lens", "rightsholder", "沈望舒", "棱镜图片社", "版权经理（虚构权利人）", ["图片授权", "版权许可"]),
 ]
 
 PAPER_TITLE = "科研论文中图表的证据功能与可读性评估——基于120篇信息可视化论文的混合研究"
@@ -277,7 +278,7 @@ def seed_all(db: Session, reset: bool = False) -> dict:
 
     db.add(TimelineEvent(
         at=now, day_index=1, type="seed", title="虚构样例数据初始化",
-        detail="9 个本地账号、1 份含匿名残留的投稿 J2026-001、正文与图表清单、作者回避表已就绪。",
+        detail="10 个本地账号（含虚构权利人）、1 份含匿名残留的投稿 J2026-001、正文与图表清单、作者回避表已就绪。",
         actor_name="系统", manuscript_id=m.id,
     ))
     db.add(TimelineEvent(

@@ -400,3 +400,185 @@ class PrepDraftVersion(Base):
     at = Column(String(32), nullable=False)
 
     draft = relationship("PrepDraft", back_populates="versions")
+
+
+# ================================================================
+# 插图使用许可（制作候选）域
+#
+# 制作候选接“已接收”稿件建立，不依赖卷期；一幅复合图含多个有来源标识的图块；
+# 使用实例与图块多对多；作者自有来源由作者声明，第三方来源须权利人许可；
+# 放行前逐图块计算覆盖证明（单份证据独立覆盖全部维度，不拼合）。
+# ================================================================
+
+
+class ProductionCandidate(Base):
+    """制作候选：稿件被主编接收后由责任编辑建立，承载该稿的复合图与使用实例。"""
+    __tablename__ = "production_candidates"
+
+    id = Column(Integer, primary_key=True)
+    manuscript_id = Column(Integer, ForeignKey("manuscripts.id"), nullable=False, unique=True, index=True)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(String(32), nullable=False)
+
+
+class ContentSource(Base):
+    """内容来源：同一内容（如同一张照片）的确定性标识，由编辑核实录入（不做图像自动识别）。
+    授权证据（作者声明 / 权利人许可）都挂在来源上；图块通过来源继承证据状态。"""
+    __tablename__ = "content_sources"
+
+    id = Column(Integer, primary_key=True)
+    key = Column(String(32), unique=True, nullable=False)          # SRC-0001
+    label = Column(String(256), nullable=False)
+    origin_type = Column(String(16), nullable=False)               # author_own / third_party
+    owner_author_id = Column(Integer, ForeignKey("users.id"), nullable=True)   # 作者自有时
+    rightsholder_id = Column(Integer, ForeignKey("users.id"), nullable=True)   # 第三方时
+    note = Column(Text, default="")
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(String(32), nullable=False)
+
+
+class CompositeFigure(Base):
+    """复合图：一个可制作单元，含多个有来源标识的图块。"""
+    __tablename__ = "composite_figures"
+
+    id = Column(Integer, primary_key=True)
+    candidate_id = Column(Integer, ForeignKey("production_candidates.id"), nullable=False, index=True)
+    label = Column(String(64), nullable=False)                     # 图1
+    title = Column(String(256), nullable=False)
+    note = Column(Text, default="")
+    created_at = Column(String(32), nullable=False)
+
+    blocks = relationship("FigureBlock", back_populates="figure", order_by="FigureBlock.id")
+
+
+class FigureBlock(Base):
+    """图块：复合图中的一个槽位。文件名可变（作者替换），来源由编辑核实关联；
+    替换后清除核查标记，须编辑重新核查。"""
+    __tablename__ = "figure_blocks"
+
+    id = Column(Integer, primary_key=True)
+    figure_id = Column(Integer, ForeignKey("composite_figures.id"), nullable=False, index=True)
+    slot = Column(String(64), nullable=False, default="")          # 槽位名，如“左图·照片位”
+    filename = Column(String(256), nullable=False)
+    note = Column(Text, default="")
+    source_id = Column(Integer, ForeignKey("content_sources.id"), nullable=True)
+    verified_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    verified_at = Column(String(32), nullable=True)
+    replace_note = Column(Text, default="")                        # 最近一次替换说明
+    created_at = Column(String(32), nullable=False)
+    updated_at = Column(String(32), nullable=False)
+
+    figure = relationship("CompositeFigure", back_populates="blocks")
+
+
+class UseInstance(Base):
+    """使用实例：一次具体的公开使用，明确正文位置、拟公开日期、期刊、语言、
+    网页/纸本渠道、是否改编与拟署名文字。与图块多对多。"""
+    __tablename__ = "use_instances"
+
+    id = Column(Integer, primary_key=True)
+    candidate_id = Column(Integer, ForeignKey("production_candidates.id"), nullable=False, index=True)
+    code = Column(String(32), nullable=False)                      # U-0001
+    position = Column(String(256), nullable=False)                 # 正文位置
+    planned_date = Column(String(10), nullable=False)              # 拟公开日期 YYYY-MM-DD
+    journal = Column(String(128), nullable=False)
+    language = Column(String(8), nullable=False)                   # zh / en
+    channel = Column(String(8), nullable=False)                    # web / print
+    adapted = Column(Boolean, nullable=False, default=False)       # 是否改编
+    credit_text = Column(Text, default="")                         # 拟署名文字
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    first_covered_at = Column(String(32), nullable=True)           # 首次全部覆盖时间（等待统计）
+    released_at = Column(String(32), nullable=True)
+    published_at = Column(String(32), nullable=True)
+    published_evidence_json = Column(Text, default="")             # 公开时证据快照（历史事实）
+    status_note = Column(Text, default="")                         # 回退原因等
+    created_at = Column(String(32), nullable=False)
+    updated_at = Column(String(32), nullable=False)
+
+
+class UseInstanceBlock(Base):
+    """实例—图块关联（多对多）。移除为软删除留痕：误删可恢复；
+    存在未确认的已移除关联时实例不能放行（防止缺证材料混入正式制作）。"""
+    __tablename__ = "use_instance_blocks"
+
+    id = Column(Integer, primary_key=True)
+    instance_id = Column(Integer, ForeignKey("use_instances.id"), nullable=False, index=True)
+    block_id = Column(Integer, ForeignKey("figure_blocks.id"), nullable=False, index=True)
+    linked_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    linked_at = Column(String(32), nullable=False)
+    removed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    removed_at = Column(String(32), nullable=True)
+    remove_note = Column(Text, default="")
+    acknowledged = Column(Boolean, nullable=False, default=False)  # 编辑确认移除（组成无误）
+
+
+class AuthorDeclaration(Base):
+    """作者自有声明：作者声明某来源为自己原创并授权本刊在指定范围与期限内使用。"""
+    __tablename__ = "author_declarations"
+
+    id = Column(Integer, primary_key=True)
+    source_id = Column(Integer, ForeignKey("content_sources.id"), nullable=False, index=True)
+    author_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    journals_json = Column(Text, nullable=False, default="[]")
+    languages_json = Column(Text, nullable=False, default="[]")
+    channels_json = Column(Text, nullable=False, default="[]")
+    allow_adaptation = Column(Boolean, nullable=False, default=False)
+    valid_from = Column(String(10), nullable=False)
+    valid_until = Column(String(10), nullable=False)
+    credit_requirement = Column(String(256), default="")           # 署名要求（空=无要求）
+    status = Column(String(16), nullable=False, default="active")
+    created_at = Column(String(32), nullable=False)
+    withdrawn_at = Column(String(32), nullable=True)
+
+
+class LicenseGrant(Base):
+    """权利人总许可：具具体范围与期限的可复用许可（本平台唯一证据组织协议）。
+    范围缩窄不覆写——直接修改范围字段并写 LicenseGrantRevision 留痕。"""
+    __tablename__ = "license_grants"
+
+    id = Column(Integer, primary_key=True)
+    source_id = Column(Integer, ForeignKey("content_sources.id"), nullable=False, index=True)
+    rightsholder_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    requested_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)  # 发起人（作者）
+    journals_json = Column(Text, nullable=False, default="[]")
+    languages_json = Column(Text, nullable=False, default="[]")
+    channels_json = Column(Text, nullable=False, default="[]")
+    allow_adaptation = Column(Boolean, nullable=False, default=False)
+    valid_from = Column(String(10), nullable=False)
+    valid_until = Column(String(10), nullable=False)
+    credit_requirement = Column(String(256), default="")
+    status = Column(String(16), nullable=False, default="requested", index=True)
+    request_note = Column(Text, default="")
+    requested_at = Column(String(32), nullable=False)
+    responded_at = Column(String(32), nullable=True)
+    response_note = Column(Text, default="")
+
+
+class LicenseGrantRevision(Base):
+    """许可范围变更历史：确认 / 缩窄 / 撤回各留一条变更后快照，供审计与影响定位。"""
+    __tablename__ = "license_grant_revisions"
+
+    id = Column(Integer, primary_key=True)
+    grant_id = Column(Integer, ForeignKey("license_grants.id"), nullable=False, index=True)
+    change_type = Column(String(16), nullable=False)               # confirm / narrow / withdraw
+    snapshot_json = Column(Text, nullable=False)                   # 变更后范围快照
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    at = Column(String(32), nullable=False)
+    note = Column(Text, default="")
+
+
+class CoverageCheck(Base):
+    """覆盖证明：每次重算时逐实例逐图块记录当前采用的证据与缺失维度。
+    重算即删旧写新（当前证明）；历史经由时间线事件追溯。"""
+    __tablename__ = "coverage_checks"
+
+    id = Column(Integer, primary_key=True)
+    instance_id = Column(Integer, ForeignKey("use_instances.id"), nullable=False, index=True)
+    block_id = Column(Integer, ForeignKey("figure_blocks.id"), nullable=False)
+    source_id = Column(Integer, ForeignKey("content_sources.id"), nullable=True)
+    evidence_type = Column(String(16), default="")                 # declaration / license / ""
+    evidence_id = Column(Integer, nullable=True)
+    covered = Column(Boolean, nullable=False, default=False)
+    missing_json = Column(Text, default="[]")                      # 最接近一份证据的缺失维度
+    candidates_json = Column(Text, default="[]")                   # 全部候选证据各自缺口明细
+    computed_at = Column(String(32), nullable=False)

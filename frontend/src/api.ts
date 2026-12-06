@@ -26,7 +26,7 @@ export function getStoredUser(): UserInfo | null {
 export interface UserInfo {
   id: number
   username: string
-  role: 'author' | 'editor' | 'reviewer' | 'chief'
+  role: 'author' | 'editor' | 'reviewer' | 'chief' | 'rightsholder'
   role_label: string
   display_name: string
   institution: string
@@ -75,6 +75,7 @@ export const post = <T = any>(path: string, body?: any) =>
   api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 export const put = <T = any>(path: string, body?: any) =>
   api<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) })
+export const del = <T = any>(path: string) => api<T>(path, { method: 'DELETE' })
 export const get = <T = any>(path: string) => api<T>(path)
 
 export function errText(e: unknown): string {

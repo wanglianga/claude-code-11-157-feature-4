@@ -502,3 +502,331 @@ def editor_manuscript_list_item(db, m: Manuscript) -> dict:
         sum(1 for r in latest_round.reports if r.formal and r.kind == "original") if latest_round else 0
     )
     return item
+
+
+# ---------------------------------------------------------------- 插图使用许可（制作候选）
+
+from app.constants import (  # noqa: E402
+    CHANNEL_LABELS,
+    DECL_STATUS_LABELS,
+    DIM_LABELS,
+    INST_STATUS_LABELS,
+    LANG_LABELS,
+    LIC_STATUS_LABELS,
+    SRC_TYPE_LABELS,
+)
+from app.models import (  # noqa: E402
+    AuthorDeclaration,
+    CompositeFigure,
+    ContentSource,
+    CoverageCheck,
+    FigureBlock,
+    LicenseGrant,
+    LicenseGrantRevision,
+    ProductionCandidate,
+    UseInstance,
+    UseInstanceBlock,
+)
+
+
+def _scope_dict(obj) -> dict:
+    return {
+        "journals": loads_json(obj.journals_json, []),
+        "languages": loads_json(obj.languages_json, []),
+        "language_labels": [LANG_LABELS.get(l, l) for l in loads_json(obj.languages_json, [])],
+        "channels": loads_json(obj.channels_json, []),
+        "channel_labels": [CHANNEL_LABELS.get(c, c) for c in loads_json(obj.channels_json, [])],
+        "allow_adaptation": obj.allow_adaptation,
+        "valid_from": obj.valid_from,
+        "valid_until": obj.valid_until,
+        "credit_requirement": obj.credit_requirement or "",
+    }
+
+
+def declaration_dict(d: AuthorDeclaration) -> dict:
+    return {
+        "id": d.id,
+        "source_id": d.source_id,
+        "author_id": d.author_id,
+        "status": d.status,
+        "status_label": DECL_STATUS_LABELS.get(d.status, d.status),
+        "scope": _scope_dict(d),
+        "created_at": d.created_at,
+        "withdrawn_at": d.withdrawn_at,
+    }
+
+
+def grant_revision_dict(r: LicenseGrantRevision) -> dict:
+    return {
+        "id": r.id,
+        "change_type": r.change_type,
+        "snapshot": loads_json(r.snapshot_json, {}),
+        "at": r.at,
+        "note": r.note,
+    }
+
+
+def grant_dict(db, g: LicenseGrant, with_revisions: bool = True) -> dict:
+    rh = db.get(User, g.rightsholder_id)
+    requester = db.get(User, g.requested_by_id)
+    out = {
+        "id": g.id,
+        "source_id": g.source_id,
+        "rightsholder_id": g.rightsholder_id,
+        "rightsholder_name": rh.display_name if rh else "",
+        "requested_by_name": requester.display_name if requester else "",
+        "status": g.status,
+        "status_label": LIC_STATUS_LABELS.get(g.status, g.status),
+        "scope": _scope_dict(g),
+        "request_note": g.request_note,
+        "requested_at": g.requested_at,
+        "responded_at": g.responded_at,
+        "response_note": g.response_note,
+    }
+    if with_revisions:
+        revs = db.query(LicenseGrantRevision).filter(LicenseGrantRevision.grant_id == g.id)\
+            .order_by(LicenseGrantRevision.id).all()
+        out["revisions"] = [grant_revision_dict(r) for r in revs]
+    return out
+
+
+def source_dict(db, s: ContentSource, with_evidence: bool = True) -> dict:
+    owner = db.get(User, s.owner_author_id) if s.owner_author_id else None
+    rh = db.get(User, s.rightsholder_id) if s.rightsholder_id else None
+    out = {
+        "id": s.id,
+        "key": s.key,
+        "label": s.label,
+        "origin_type": s.origin_type,
+        "origin_label": SRC_TYPE_LABELS.get(s.origin_type, s.origin_type),
+        "owner_author_name": owner.display_name if owner else "",
+        "rightsholder_id": s.rightsholder_id,
+        "rightsholder_name": rh.display_name if rh else "",
+        "rightsholder_institution": rh.institution if rh else "",
+        "note": s.note,
+        "created_at": s.created_at,
+    }
+    if with_evidence:
+        decls = db.query(AuthorDeclaration).filter(AuthorDeclaration.source_id == s.id)\
+            .order_by(AuthorDeclaration.id).all()
+        grants = db.query(LicenseGrant).filter(LicenseGrant.source_id == s.id)\
+            .order_by(LicenseGrant.id).all()
+        out["declarations"] = [declaration_dict(d) for d in decls]
+        out["grants"] = [grant_dict(db, g) for g in grants]
+    return out
+
+
+def block_dict(db, b: FigureBlock) -> dict:
+    src = db.get(ContentSource, b.source_id) if b.source_id else None
+    verifier = db.get(User, b.verified_by_id) if b.verified_by_id else None
+    return {
+        "id": b.id,
+        "figure_id": b.figure_id,
+        "slot": b.slot,
+        "filename": b.filename,
+        "note": b.note,
+        "source_id": b.source_id,
+        "source_key": src.key if src else "",
+        "source_label": src.label if src else "",
+        "origin_type": src.origin_type if src else "",
+        "origin_label": SRC_TYPE_LABELS.get(src.origin_type, "") if src else "",
+        "verified": bool(b.verified_at),
+        "verified_by": verifier.display_name if verifier else "",
+        "verified_at": b.verified_at,
+        "replace_note": b.replace_note,
+        "updated_at": b.updated_at,
+    }
+
+
+def figure_dict(db, f: CompositeFigure) -> dict:
+    return {
+        "id": f.id,
+        "label": f.label,
+        "title": f.title,
+        "note": f.note,
+        "blocks": [block_dict(db, b) for b in f.blocks],
+    }
+
+
+def coverage_check_dict(db, c: CoverageCheck) -> dict:
+    block = db.get(FigureBlock, c.block_id)
+    missing = loads_json(c.missing_json, [])
+    candidates = loads_json(c.candidates_json, [])
+    return {
+        "block_id": c.block_id,
+        "block_filename": block.filename if block else "",
+        "source_id": c.source_id,
+        "evidence_type": c.evidence_type,
+        "evidence_label": (
+            "作者声明 #" + str(c.evidence_id) if c.evidence_type == "declaration"
+            else "许可 #" + str(c.evidence_id) if c.evidence_type == "license" else "无"
+        ),
+        "evidence_id": c.evidence_id,
+        "covered": c.covered,
+        "missing": [{**m, "label": m.get("label") or DIM_LABELS.get(m.get("dim"), m.get("dim"))} for m in missing],
+        "candidates": [
+            {
+                "evidence_type": cand.get("evidence_type", ""),
+                "evidence_id": cand.get("evidence_id"),
+                "evidence_label": (
+                    "作者声明 #" + str(cand.get("evidence_id")) if cand.get("evidence_type") == "declaration"
+                    else "许可 #" + str(cand.get("evidence_id"))
+                ),
+                "covered": not cand.get("missing"),
+                "missing": [
+                    {**m, "label": m.get("label") or DIM_LABELS.get(m.get("dim"), m.get("dim"))}
+                    for m in cand.get("missing", [])
+                ],
+            }
+            for cand in candidates
+        ],
+        "computed_at": c.computed_at,
+    }
+
+
+def instance_dict(db, inst: UseInstance, with_checks: bool = True) -> dict:
+    from app.licensing import suggested_credit  # 延迟导入避免循环依赖
+    links = db.query(UseInstanceBlock).filter(
+        UseInstanceBlock.instance_id == inst.id, UseInstanceBlock.removed_at.is_(None)
+    ).order_by(UseInstanceBlock.id).all()
+    removed = db.query(UseInstanceBlock).filter(
+        UseInstanceBlock.instance_id == inst.id, UseInstanceBlock.removed_at.isnot(None)
+    ).order_by(UseInstanceBlock.id).all()
+    checks = db.query(CoverageCheck).filter(CoverageCheck.instance_id == inst.id).all()
+    covered = bool(links) and all(c.covered for c in checks) and len(checks) == len(links)
+    out = {
+        "id": inst.id,
+        "candidate_id": inst.candidate_id,
+        "code": inst.code,
+        "position": inst.position,
+        "planned_date": inst.planned_date,
+        "journal": inst.journal,
+        "language": inst.language,
+        "language_label": LANG_LABELS.get(inst.language, inst.language),
+        "channel": inst.channel,
+        "channel_label": CHANNEL_LABELS.get(inst.channel, inst.channel),
+        "adapted": inst.adapted,
+        "credit_text": inst.credit_text,
+        "suggested_credit": suggested_credit(db, inst),
+        "status": inst.status,
+        "status_label": INST_STATUS_LABELS.get(inst.status, inst.status),
+        "covered": covered,
+        "first_covered_at": inst.first_covered_at,
+        "released_at": inst.released_at,
+        "published_at": inst.published_at,
+        "status_note": inst.status_note,
+        "created_at": inst.created_at,
+        "updated_at": inst.updated_at,
+        "blocks": [block_dict(db, db.get(FigureBlock, l.block_id)) for l in links],
+        "removed_links": [
+            {
+                "block_id": l.block_id,
+                "block_filename": (db.get(FigureBlock, l.block_id).filename if db.get(FigureBlock, l.block_id) else ""),
+                "removed_at": l.removed_at,
+                "remove_note": l.remove_note,
+                "acknowledged": l.acknowledged,
+            }
+            for l in removed
+        ],
+        "pending_removed_count": sum(1 for l in removed if not l.acknowledged),
+    }
+    if with_checks:
+        out["checks"] = [coverage_check_dict(db, c) for c in checks]
+    if inst.status == "published":
+        out["published_evidence"] = loads_json(inst.published_evidence_json, [])
+    return out
+
+
+def candidate_summary_dict(db, c: ProductionCandidate) -> dict:
+    m = db.get(Manuscript, c.manuscript_id)
+    insts = db.query(UseInstance).filter(UseInstance.candidate_id == c.id).all()
+    return {
+        "id": c.id,
+        "manuscript_id": c.manuscript_id,
+        "manuscript_code": m.code if m else "",
+        "manuscript_title": m.title if m else "",
+        "created_at": c.created_at,
+        "instance_count": len(insts),
+        "published_count": sum(1 for i in insts if i.status == "published"),
+        "blocked_count": sum(1 for i in insts if i.status == "pending"),
+    }
+
+
+def candidate_detail_dict(db, c: ProductionCandidate) -> dict:
+    """编辑/作者共用的制作候选聚合视图（无审稿保密内容）。"""
+    m = db.get(Manuscript, c.manuscript_id)
+    figures = db.query(CompositeFigure).filter(CompositeFigure.candidate_id == c.id)\
+        .order_by(CompositeFigure.id).all()
+    fig_ids = [f.id for f in figures]
+    blocks = db.query(FigureBlock).filter(FigureBlock.figure_id.in_(fig_ids)).all() if fig_ids else []
+    src_ids = sorted({b.source_id for b in blocks if b.source_id})
+    sources = [db.get(ContentSource, sid) for sid in src_ids]
+    insts = db.query(UseInstance).filter(UseInstance.candidate_id == c.id)\
+        .order_by(UseInstance.id).all()
+    return {
+        **candidate_summary_dict(db, c),
+        "manuscript_status": m.status if m else "",
+        "author_name": m.author_real_name if m else "",
+        "figures": [figure_dict(db, f) for f in figures],
+        "sources": [source_dict(db, s) for s in sources if s],
+        "instances": [instance_dict(db, i) for i in insts],
+        "evidence_protocol": "blanket_license",
+        "evidence_protocol_text": (
+            "本平台采用“可复用总许可”一种证据组织协议：权利人对内容来源签署一份具具体范围"
+            "（期刊/语言/渠道/改编/署名要求）与期限的总许可；每个使用实例放行前逐图块计算覆盖证明，"
+            "单份证据必须独立覆盖全部所需维度，不允许把多份证据的维度拼合。同一图反复出现时，"
+            "首次一份许可确认后，后续各处使用登记即可立即核范围（如四处同图中文网页使用：首处等权利人"
+            "1 个逻辑日答复，后三处登记即覆盖、等 0 天）；若改用逐件独立许可，则每处都须单独申请并各等 "
+            "1 个逻辑日——本平台不维护第二套逐件申请引擎。许可缩窄或撤回时，系统找齐所有尚未公开的"
+            "依赖实例逐一重算，已合法公开的事实保留。"
+        ),
+    }
+
+
+def rh_grant_dependents(db, g: LicenseGrant) -> list[dict]:
+    """该许可当前作为采用证据的尚未公开实例（缩窄/撤回前的影响预览）。"""
+    checks = db.query(CoverageCheck).filter(
+        CoverageCheck.evidence_type == "license", CoverageCheck.evidence_id == g.id
+    ).all()
+    out = []
+    seen = set()
+    for c in checks:
+        if c.instance_id in seen:
+            continue
+        seen.add(c.instance_id)
+        inst = db.get(UseInstance, c.instance_id)
+        if inst is None or inst.status == "published":
+            continue
+        out.append({
+            "instance_id": inst.id, "code": inst.code, "status": inst.status,
+            "status_label": INST_STATUS_LABELS.get(inst.status, inst.status),
+            "position": inst.position, "planned_date": inst.planned_date,
+            "journal": inst.journal,
+            "language_label": LANG_LABELS.get(inst.language, inst.language),
+            "channel_label": CHANNEL_LABELS.get(inst.channel, inst.channel),
+        })
+    return out
+
+
+def rh_grant_dict(db, g: LicenseGrant) -> dict:
+    src = db.get(ContentSource, g.source_id)
+    d = grant_dict(db, g)
+    d["source_key"] = src.key if src else ""
+    d["source_label"] = src.label if src else ""
+    d["dependents"] = rh_grant_dependents(db, g)
+    return d
+
+
+def rh_overview_dict(db, user: User) -> dict:
+    """权利人工作台：待确认申请（任务）+ 已签许可 + 各自尚未公开的依赖实例。"""
+    grants = db.query(LicenseGrant).filter(LicenseGrant.rightsholder_id == user.id)\
+        .order_by(LicenseGrant.id).all()
+    requests = [rh_grant_dict(db, g) for g in grants if g.status == "requested"]
+    active = [rh_grant_dict(db, g) for g in grants if g.status == "confirmed"]
+    closed = [rh_grant_dict(db, g) for g in grants if g.status in ("rejected", "withdrawn")]
+    return {
+        "requests": requests,
+        "active_grants": active,
+        "closed_grants": closed,
+        "task_count": len(requests),
+    }

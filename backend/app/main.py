@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.database import init_db
-from app.routers import author, auth, chief, demo, editor, reviewer
+from app.routers import author, auth, chief, demo, editor, production, reviewer
 from app.services import WorkflowError
 
 app = FastAPI(
@@ -65,6 +65,7 @@ app.include_router(author.router)
 app.include_router(editor.router)
 app.include_router(reviewer.router)
 app.include_router(chief.router)
+app.include_router(production.router)
 
 
 # 生产/容器形态：由同一进程托管 React 构建产物（HashRouter，任意路径均可）

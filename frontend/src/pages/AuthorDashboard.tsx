@@ -14,6 +14,7 @@ export default function AuthorDashboard() {
   const { data, loading, error, reload } = useAsync<{ manuscripts: ManuscriptItem[] }>(
     () => get('/author/manuscripts'), []
   )
+  const prod = useAsync<{ candidates: any[] }>(() => get('/author/production/candidates'), [])
   const [showNew, setShowNew] = useState(false)
 
   return (
@@ -51,6 +52,36 @@ export default function AuthorDashboard() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {!!prod.data?.candidates.length && (
+        <div style={{ marginTop: 26 }}>
+          <div className="page-head">
+            <h1 style={{ fontSize: 20 }}>插图使用许可 · 作者补证</h1>
+            <p>稿件已接收并进入制作候选：请为自有图块提交声明、为第三方素材发起许可申请、补齐拟署名文字。</p>
+          </div>
+          <div className="item-list">
+            {prod.data.candidates.map((c) => (
+              <div key={c.id} className="item-card" onClick={() => nav(`/author/production/${c.id}`)}>
+                <div className="ic-top">
+                  <div>
+                    <div className="small muted mono">制作候选 #{c.id} · {c.manuscript_code}</div>
+                    <div className="ic-title">{c.manuscript_title}</div>
+                  </div>
+                  <StatusPill label={c.blocked_count ? `待补证 ${c.blocked_count}` : '已齐备'} color={c.blocked_count ? 'orange' : 'green'} />
+                </div>
+                <div className="ic-meta">
+                  <span>使用实例 {c.instance_count}</span>
+                  <span>已公开 {c.published_count}</span>
+                  <span>待放行 {c.blocked_count}</span>
+                </div>
+                <div className="ic-tags">
+                  <span className="btn btn-secondary btn-sm">进入补证 →</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

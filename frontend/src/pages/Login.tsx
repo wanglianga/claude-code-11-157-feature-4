@@ -14,10 +14,12 @@ const DEMO_ACCOUNTS = [
   { username: 'rev_zhao', role: '审稿人（拒绝补人）', name: '赵启铭' },
   { username: 'rev_sun', role: '审稿人（回避表）', name: '孙岚' },
   { username: 'rev_he', role: '审稿人（回避表）', name: '何静姝' },
+  { username: 'rh_lens', role: '权利人（图片社）', name: '沈望舒' },
 ]
 const PASSWORD = 'Demo@2026'
 const HOME: Record<string, string> = {
   author: '/author', editor: '/editor', reviewer: '/reviewer', chief: '/chief',
+  rightsholder: '/rightsholder',
 }
 
 export default function Login() {

@@ -1,10 +1,22 @@
 import { useNavigate } from 'react-router-dom'
-import { get, MS_STATUS_COLOR } from '../api'
-import { Banner, Empty, Loading, StatusPill, useAsync } from '../components/ui'
+import { errText, get, post, MS_STATUS_COLOR } from '../api'
+import { Banner, Button, Empty, Loading, StatusPill, useAsync } from '../components/ui'
 
 export default function EditorDashboard() {
   const nav = useNavigate()
   const { data, loading, error } = useAsync<{ manuscripts: any[] }>(() => get('/editor/manuscripts'), [])
+  const prod = useAsync<{ candidates: any[]; ready_manuscripts: any[] }>(() => get('/editor/production/candidates'), [])
+
+  const createCandidate = async (mid: number) => {
+    try {
+      const c = await post<{ id: number }>(`/editor/manuscripts/${mid}/production-candidate`)
+      prod.reload()
+      nav(`/editor/production/${c.id}`)
+    } catch (e) {
+      alert(errText(e))
+    }
+  }
+
   return (
     <div>
       <div className="page-head">
@@ -35,6 +47,51 @@ export default function EditorDashboard() {
             </div>
           ))}
         </div>
+      )}
+
+      <div className="page-head" style={{ marginTop: 28 }}>
+        <h1 style={{ fontSize: 20 }}>插图使用许可 · 制作候选</h1>
+        <p>已接收稿件可建立制作候选：登记复合图与图块来源、逐图块核查、按使用实例计算覆盖证明并制作放行。</p>
+      </div>
+      {prod.error && <Banner kind="error">{prod.error}</Banner>}
+      {prod.loading ? <Loading /> : (
+        <>
+          {!!prod.data?.ready_manuscripts.length && (
+            <Banner kind="info">
+              以下已接收稿件可建立制作候选：
+              {prod.data.ready_manuscripts.map((m) => (
+                <Button key={m.manuscript_id} size="sm" style={{ marginLeft: 8 }}
+                  onClick={() => createCandidate(m.manuscript_id)}>
+                  为 {m.code} 建立制作候选
+                </Button>
+              ))}
+            </Banner>
+          )}
+          {!prod.data?.candidates.length && !prod.data?.ready_manuscripts.length && (
+            <Empty text="暂无制作候选；稿件经主编签发接收决定后可在此建立。" />
+          )}
+          <div className="item-list">
+            {prod.data?.candidates.map((c) => (
+              <div key={c.id} className="item-card" onClick={() => nav(`/editor/production/${c.id}`)}>
+                <div className="ic-top">
+                  <div>
+                    <div className="small muted mono">制作候选 #{c.id} · {c.manuscript_code}</div>
+                    <div className="ic-title">{c.manuscript_title}</div>
+                  </div>
+                  <StatusPill label={`实例 ${c.instance_count}`} color="blue" />
+                </div>
+                <div className="ic-meta">
+                  <span>建立于 {c.created_at.slice(0, 10)}</span>
+                  <span>已公开 {c.published_count}</span>
+                  <span>待放行 {c.blocked_count}</span>
+                </div>
+                <div className="ic-tags">
+                  <span className="btn btn-secondary btn-sm">进入核查与放行 →</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   )

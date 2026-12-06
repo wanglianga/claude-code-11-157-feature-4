@@ -50,4 +50,15 @@ def masked_event_dicts(db: Session, events, role: str) -> list[dict]:
                 d["actor_name"] = "投稿作者"
             d["title"] = scrub(d["title"], tokens, "投稿作者")
             d["detail"] = scrub(d["detail"], tokens, "投稿作者")
+    elif role == "rightsholder":
+        # 权利人视角：外部角色，审稿人身份与作者实名/机构一律脱敏
+        tokens = _tokens_for(db, ["reviewer"])
+        author_tokens = _tokens_for(db, ["author"])
+        for d in dicts:
+            if d.get("role") == "reviewer":
+                d["actor_name"] = "匿名审稿人"
+            elif d.get("role") == "author":
+                d["actor_name"] = "投稿作者"
+            d["title"] = scrub(scrub(d["title"], tokens, "匿名审稿人"), author_tokens, "投稿作者")
+            d["detail"] = scrub(scrub(d["detail"], tokens, "匿名审稿人"), author_tokens, "投稿作者")
     return dicts

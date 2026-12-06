@@ -23,6 +23,7 @@ os.environ["JOURNAL_DB_PATH"] = str(DB_FILE)
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.database import SessionLocal, configure_engine, init_db  # noqa: E402
+from app.licensing_scenario import run_licensing_flow  # noqa: E402
 from app.main import app  # noqa: E402
 from app.scenario import run_golden_flow  # noqa: E402
 from app.seed import seed_all  # noqa: E402
@@ -37,6 +38,7 @@ def main() -> int:
 
     with TestClient(app) as client:
         flow = run_golden_flow(client, log=print)
+        flow = run_licensing_flow(client, log=print, flow=flow)
 
     failed = [c for c in flow.checks if not c["ok"]]
     print(f"\n总计 {len(flow.checks)} 项检查，失败 {len(failed)} 项。")

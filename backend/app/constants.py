@@ -8,12 +8,14 @@ ROLE_AUTHOR = "author"
 ROLE_EDITOR = "editor"
 ROLE_REVIEWER = "reviewer"
 ROLE_CHIEF = "chief"
+ROLE_RIGHTSHOLDER = "rightsholder"
 
 ROLE_LABELS = {
     ROLE_AUTHOR: "通讯作者",
     ROLE_EDITOR: "责任编辑",
     ROLE_REVIEWER: "审稿人",
     ROLE_CHIEF: "主编",
+    ROLE_RIGHTSHOLDER: "权利人",
 }
 
 # ---- 稿件状态 ----
@@ -103,3 +105,87 @@ SIM_BASE_ISO = "2026-03-02T09:00:00"
 
 # 邀请回复时限（模拟天）
 INVITATION_DEADLINE_DAYS = 5
+
+# ================================================================
+# 插图使用许可（制作候选）域
+#
+# 本平台只采用一种证据组织协议：可复用总许可。
+# 权利人对某内容来源签署一份具具体范围（期刊/语言/渠道/改编/署名要求）与期限的
+# 总许可；每个使用实例放行前逐图块计算覆盖证明，单份证据必须独立覆盖全部所需
+# 维度，不允许把多份证据的维度拼合；许可缩窄/撤回或作者声明撤回时，找齐所有
+# 尚未公开的依赖实例重算，已合法公开的事实保留。
+# ================================================================
+
+# ---- 内容来源类型 ----
+SRC_AUTHOR_OWN = "author_own"      # 作者自有（由对应作者声明）
+SRC_THIRD_PARTY = "third_party"    # 第三方（须权利人明确许可）
+
+SRC_TYPE_LABELS = {
+    SRC_AUTHOR_OWN: "作者自有",
+    SRC_THIRD_PARTY: "第三方素材",
+}
+
+# ---- 使用实例状态 ----
+INST_PENDING = "pending"        # 待放行（未放行 / 证据失效回退）
+INST_RELEASED = "released"      # 已放行，进入正式制作，待公开
+INST_PUBLISHED = "published"    # 已公开（历史事实，不因后续许可变更回退）
+
+INST_STATUS_LABELS = {
+    INST_PENDING: "待放行",
+    INST_RELEASED: "已放行·待公开",
+    INST_PUBLISHED: "已公开",
+}
+
+# ---- 渠道 / 语言 ----
+CH_WEB = "web"
+CH_PRINT = "print"
+CHANNEL_LABELS = {CH_WEB: "网页", CH_PRINT: "纸本"}
+
+LANG_ZH = "zh"
+LANG_EN = "en"
+LANG_LABELS = {LANG_ZH: "中文", LANG_EN: "英文"}
+
+# ---- 作者自有声明状态 ----
+DECL_ACTIVE = "active"
+DECL_WITHDRAWN = "withdrawn"
+
+DECL_STATUS_LABELS = {
+    DECL_ACTIVE: "生效中",
+    DECL_WITHDRAWN: "已撤回",
+}
+
+# ---- 权利人许可状态 ----
+LIC_REQUESTED = "requested"    # 已申请，待权利人确认（权利人任务）
+LIC_CONFIRMED = "confirmed"    # 权利人已确认，许可生效
+LIC_REJECTED = "rejected"      # 权利人拒绝
+LIC_WITHDRAWN = "withdrawn"    # 权利人撤回
+
+LIC_STATUS_LABELS = {
+    LIC_REQUESTED: "待权利人确认",
+    LIC_CONFIRMED: "已确认生效",
+    LIC_REJECTED: "已拒绝",
+    LIC_WITHDRAWN: "已撤回",
+}
+
+# ---- 覆盖维度（单份证据须独立覆盖全部维度，不拼合） ----
+DIM_JOURNAL = "journal"        # 期刊
+DIM_LANGUAGE = "language"      # 语言
+DIM_CHANNEL = "channel"        # 网页/纸本渠道
+DIM_DATE = "date"              # 拟公开日期须落在许可期限内
+DIM_ADAPTATION = "adaptation"  # 改编须获明确允许
+DIM_CREDIT = "credit"          # 拟署名文字须满足证据的署名要求
+
+DIM_LABELS = {
+    DIM_JOURNAL: "期刊",
+    DIM_LANGUAGE: "语言",
+    DIM_CHANNEL: "渠道",
+    DIM_DATE: "公开日期",
+    DIM_ADAPTATION: "改编",
+    DIM_CREDIT: "署名文字",
+    "no_source": "来源未核实",
+    "no_evidence": "无有效授权证据",
+    "not_verified": "图块未经编辑核查",
+}
+
+# 虚构期刊名（本演示平台唯一期刊）
+JOURNAL_TITLE = "图情学报"

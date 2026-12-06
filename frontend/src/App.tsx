@@ -6,18 +6,22 @@ import Login from './pages/Login'
 import CalendarPage from './pages/CalendarPage'
 import AuthorDashboard from './pages/AuthorDashboard'
 import AuthorDetail from './pages/AuthorDetail'
+import AuthorProduction from './pages/AuthorProduction'
 import EditorDashboard from './pages/EditorDashboard'
 import EditorDetail from './pages/EditorDetail'
+import EditorProduction from './pages/EditorProduction'
 import ReviewerDashboard from './pages/ReviewerDashboard'
 import ReviewerDetail from './pages/ReviewerDetail'
 import ChiefDashboard from './pages/ChiefDashboard'
 import ChiefWorkspace from './pages/ChiefWorkspace'
+import RightsholderDashboard from './pages/RightsholderDashboard'
 
 const HOME_BY_ROLE: Record<string, string> = {
   author: '/author',
   editor: '/editor',
   reviewer: '/reviewer',
   chief: '/chief',
+  rightsholder: '/rightsholder',
 }
 
 function TopNav() {
@@ -27,7 +31,7 @@ function TopNav() {
   if (!user) return null
   const links: { to: string; label: string; roles: string[] }[] = [
     { to: HOME_BY_ROLE[user.role], label: '我的工作台', roles: [user.role] },
-    { to: '/calendar', label: '模拟日历 / 时间线', roles: ['author', 'editor', 'reviewer', 'chief'] },
+    { to: '/calendar', label: '模拟日历 / 时间线', roles: ['author', 'editor', 'reviewer', 'chief', 'rightsholder'] },
   ]
   return (
     <header className="topbar">
@@ -93,15 +97,19 @@ export default function App() {
 
       <Route path="/author" element={<RequireAuth roles={['author']}><AuthorDashboard /></RequireAuth>} />
       <Route path="/author/manuscripts/:id" element={<RequireAuth roles={['author']}><AuthorDetail /></RequireAuth>} />
+      <Route path="/author/production/:id" element={<RequireAuth roles={['author']}><AuthorProduction /></RequireAuth>} />
 
       <Route path="/editor" element={<RequireAuth roles={['editor']}><EditorDashboard /></RequireAuth>} />
       <Route path="/editor/manuscripts/:id" element={<RequireAuth roles={['editor']}><EditorDetail /></RequireAuth>} />
+      <Route path="/editor/production/:id" element={<RequireAuth roles={['editor']}><EditorProduction /></RequireAuth>} />
 
       <Route path="/reviewer" element={<RequireAuth roles={['reviewer']}><ReviewerDashboard /></RequireAuth>} />
       <Route path="/reviewer/assignments/:id" element={<RequireAuth roles={['reviewer']}><ReviewerDetail /></RequireAuth>} />
 
       <Route path="/chief" element={<RequireAuth roles={['chief']}><ChiefDashboard /></RequireAuth>} />
       <Route path="/chief/manuscripts/:id" element={<RequireAuth roles={['chief']}><ChiefWorkspace /></RequireAuth>} />
+
+      <Route path="/rightsholder" element={<RequireAuth roles={['rightsholder']}><RightsholderDashboard /></RequireAuth>} />
 
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
